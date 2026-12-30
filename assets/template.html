@@ -1,0 +1,562 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>__PROJECT__ 模組關聯地圖</title>
+<style>
+:root{--bg:#f6f8fa;--panel:#fff;--fg:#1f2328;--muted:#656d76;--line:#d0d7de;--accent:#0969da;--bad:#cf222e;--node-text:#fff}
+:root[data-theme=dark]{--bg:#0d1117;--panel:#161b22;--fg:#e6edf3;--muted:#8b949e;--line:#30363d;--accent:#58a6ff;--bad:#ff7b72}
+*{box-sizing:border-box}html,body{height:100%;margin:0}
+body{font:13px/1.5 -apple-system,"Segoe UI","Noto Sans TC","Microsoft JhengHei",sans-serif;background:var(--bg);color:var(--fg);display:flex;flex-direction:column}
+header{display:flex;flex-wrap:wrap;gap:8px;align-items:center;padding:8px 12px;background:var(--panel);border-bottom:1px solid var(--line)}
+header h1{font-size:15px;margin:0 8px 0 0}
+header select,header input,header button{font:inherit;color:var(--fg);background:var(--panel);border:1px solid var(--line);border-radius:6px;padding:4px 8px}
+header label{display:flex;align-items:center;gap:4px;color:var(--muted)}
+header button{cursor:pointer}header button:hover{border-color:var(--accent)}
+main{flex:1;display:flex;min-height:0}
+#cy{flex:1;min-width:0}
+#dsm{flex:1;min-width:0;overflow:auto;padding:16px;background:var(--bg);display:none}
+#dsm.active{display:block}
+.view-toggle{display:inline-flex;border:1px solid var(--line);border-radius:6px;overflow:hidden}
+.view-toggle button{border:0;border-radius:0;padding:4px 10px}
+.view-toggle button+button{border-left:1px solid var(--line)}
+.view-toggle button.active{background:var(--accent);color:#fff}
+.dsm-wrap{overflow:auto}
+table.dsm{border-collapse:separate;border-spacing:0;font-size:12px;background:var(--panel);color:var(--fg)}
+table.dsm th,table.dsm td{border-right:1px solid var(--line);border-bottom:1px solid var(--line);padding:4px 7px;text-align:center;white-space:nowrap}
+table.dsm tr:first-child th{border-top:1px solid var(--line)}
+table.dsm th:first-child,table.dsm td:first-child{border-left:1px solid var(--line)}
+table.dsm thead th{position:sticky;top:0;background:var(--panel);z-index:2;font-weight:600}
+table.dsm tbody th{position:sticky;left:0;background:var(--panel);z-index:1;text-align:left;font-weight:600}
+table.dsm thead th.dsm-corner{left:0;z-index:3;color:var(--muted);font-weight:400}
+table.dsm th.dsm-col{writing-mode:vertical-rl;transform:rotate(180deg);vertical-align:bottom;max-height:140px;padding:7px 4px}
+table.dsm td.dsm-diag{background:rgba(127,127,127,.14);color:var(--muted)}
+table.dsm td.dsm-cell{cursor:pointer;min-width:30px;font-variant-numeric:tabular-nums}
+table.dsm td.dsm-cell:hover{filter:brightness(.94)}
+table.dsm td.dsm-zero{color:var(--muted)}
+table.dsm td.dsm-cyc{background:rgba(207,34,46,.22);color:var(--bad);font-weight:600}
+:root[data-theme=dark] table.dsm td.dsm-cyc{background:rgba(255,123,114,.26);color:#ff9e98}
+table.dsm td.dsm-rem{border:2px solid #cf222e}
+:root[data-theme=dark] table.dsm td.dsm-rem{border:2px solid #ff7b72}
+table.dsm td.dsm-obs{outline:2px solid #fb8500;outline-offset:-3px;box-shadow:inset 0 0 0 2px #fb8500}
+table.dsm tr.dsm-hl th,table.dsm tr.dsm-hl td,table.dsm th.dsm-hl,table.dsm td.dsm-hl{box-shadow:inset 0 0 0 999px rgba(9,105,218,.10)}
+:root[data-theme=dark] table.dsm tr.dsm-hl th,:root[data-theme=dark] table.dsm tr.dsm-hl td,:root[data-theme=dark] table.dsm th.dsm-hl,:root[data-theme=dark] table.dsm td.dsm-hl{box-shadow:inset 0 0 0 999px rgba(88,166,255,.14)}
+table.dsm td.dsm-obs.dsm-hl{box-shadow:inset 0 0 0 2px #fb8500,inset 0 0 0 999px rgba(9,105,218,.10)}
+:root[data-theme=dark] table.dsm td.dsm-obs.dsm-hl{box-shadow:inset 0 0 0 2px #fb8500,inset 0 0 0 999px rgba(88,166,255,.14)}
+.dsm-legend{display:flex;flex-wrap:wrap;gap:12px;margin-top:10px;font-size:12px;color:var(--muted)}
+.dsm-legend span{display:inline-flex;align-items:center;gap:5px}
+.dsm-swatch{display:inline-block;width:14px;height:14px;border:1px solid var(--line);vertical-align:middle}
+.dsm-swatch.cyc{background:rgba(207,34,46,.22)}
+.dsm-swatch.rem{border:2px solid #cf222e}
+.dsm-swatch.obs{outline:2px solid #fb8500;outline-offset:-2px}
+#dsmDetail{display:none;border:1px solid var(--accent);border-radius:6px;padding:8px 10px;margin-bottom:10px;background:var(--bg);font-size:12px}
+#dsmDetail.active{display:block}
+#dsmDetail h3{margin:0 0 6px;font-size:12px;color:var(--accent)}
+.dsm-ev{margin:3px 0;padding:3px 0;border-top:1px solid var(--line);word-break:break-all}
+aside{width:340px;overflow:auto;background:var(--panel);border-left:1px solid var(--line);padding:10px 12px}
+aside h2{font-size:13px;margin:14px 0 6px;border-bottom:1px solid var(--line);padding-bottom:3px}
+aside h2:first-child{margin-top:0}
+.row{display:flex;justify-content:space-between;gap:8px;padding:1px 0}.row span:last-child{color:var(--muted)}
+.chip{display:inline-block;padding:0 6px;margin:1px;border:1px solid var(--line);border-radius:10px;cursor:pointer}
+.chip:hover{border-color:var(--accent)}
+.legend{display:flex;flex-wrap:wrap;gap:4px 10px;color:var(--muted)}.legend i{display:inline-block;width:18px;height:0;border-top:3px solid;vertical-align:middle;margin-right:4px}
+.cyc{border:1px solid var(--bad);border-radius:6px;padding:4px 8px;margin:4px 0;cursor:pointer}
+.cyc:hover{background:rgba(207,34,46,.08)}
+.muted{color:var(--muted)}.bad{color:var(--bad)}
+.obs-warn{color:#9a6700}:root[data-theme=dark] .obs-warn{color:#f0a830}
+.side-click{cursor:pointer}.side-click:hover{color:var(--accent);text-decoration:underline}
+.m-table{width:100%;border-collapse:collapse;font-size:11px;margin:4px 0}
+.m-table th,.m-table td{border-bottom:1px solid var(--line);padding:2px 4px;text-align:right;white-space:nowrap}
+.m-table th:first-child,.m-table td:first-child{text-align:left}
+.badge{display:inline-block;font-size:10px;padding:0 5px;border-radius:8px;margin-left:3px;border:1px solid var(--line);color:var(--muted)}
+.badge-pain{border-color:var(--bad);color:var(--bad);font-weight:600}
+.badge-global{border-color:#bf8700;color:#9a6700}:root[data-theme=dark] .badge-global{color:#f0a830}
+.finding-item{border-left:3px solid var(--line);padding:3px 6px;margin:4px 0;font-size:11px;word-break:break-all}
+.finding-item.err{border-left-color:var(--bad)}
+.finding-item.obs{border-left-color:#fb8500}
+.pkg-item{padding:4px 0;border-bottom:1px solid var(--line);font-size:11px}
+#tip{position:fixed;pointer-events:none;background:var(--panel);color:var(--fg);border:1px solid var(--line);border-radius:6px;padding:6px 8px;max-width:420px;display:none;z-index:9;box-shadow:0 2px 10px rgba(0,0,0,.2);white-space:pre-wrap;font-size:12px}
+details summary{cursor:pointer;color:var(--accent)}
+</style>
+</head>
+<body>
+<header>
+  <h1>__PROJECT__ 模組關聯地圖</h1>
+  <div class="view-toggle" role="group" aria-label="檢視模式">
+    <button id="viewGraph" class="active" type="button">圖形檢視</button>
+    <button id="viewDsm" type="button">矩陣檢視（DSM）</button>
+  </div>
+  <input id="q" placeholder="搜尋類別、模組或路徑" size="22">
+  <select id="layout" title="版面"><option value="layered">分層（預設）</option><option value="cose">力導向</option><option value="concentric">同心圓</option><option value="grid">網格</option></select>
+  <select id="sizeBy" title="節點大小"><option value="loc">大小：行數</option><option value="deg">大小：被依賴數</option></select>
+  <select id="tag" title="橫切標籤"><option value="">標籤：全部</option></select>
+  <select id="obs" title="架構觀察"><option value="">觀察：不標示</option><option value="A">A 跨模組具象依賴</option><option value="B">B 非 owner 使用 DbContext</option><option value="C">C Shared 依賴業務/Data</option></select>
+  <label><input type="checkbox" id="nav"> 導覽連結</label>
+  <label><input type="checkbox" id="intra"> 模組內邊</label>
+  <label><input type="checkbox" id="iface" checked> 介面依賴</label>
+  <select id="hops" title="聚焦跳數"><option value="1" selected>1 跳</option><option value="2">2 跳</option><option value="3">3 跳</option><option value="0">全部傳遞</option></select>
+  <select id="hopDir" title="聚焦方向"><option value="both" selected>雙向</option><option value="in">只看上游</option><option value="out">只看下游</option></select>
+  <label><input type="checkbox" id="isolate"> 只顯示聚焦子圖</label>
+  <button id="expAll">展開全部</button><button id="colAll">收合全部</button>
+  <button id="theme">深色模式</button><button id="png">匯出 PNG</button><button id="svg">匯出 SVG</button>
+</header>
+<main>
+  <div id="cy"></div>
+  <div id="dsm" aria-label="依賴結構矩陣"></div>
+  <aside id="side"></aside>
+</main>
+<div id="tip"></div>
+<script>/*__CYTOSCAPE__*/</script>
+<script>
+const GRAPH = /*__GRAPH_JSON__*/;
+(function(){
+"use strict";
+const NAV=new Set(["路由","View渲染","Script引用"]);
+const ETYPE_COLOR={"DI注入":"#0969da","呼叫":"#57606a","繼承":"#8250df","型別引用":"#afb8c1","資料庫存取":"#bf8700","資料庫映射":"#bf8700","View模型":"#1a7f37","路由":"#1a7f37","View渲染":"#1a7f37","Script引用":"#1a7f37"};
+const PALETTE=["#0969da","#8250df","#bf8700","#1a7f37","#bf3989","#cf222e","#0a7ea4","#9a6700","#6e7781"];
+const layers=Object.assign({base:["Shared"],data:["Data"],composition:["Infrastructure"]},GRAPH.layers||{});
+const nodes=GRAPH.nodes, byId={}; nodes.forEach(n=>byId[n.id]=n);
+const mods=nodes.filter(n=>n.level==="L1"&&!n.filterOnly);
+const types=nodes.filter(n=>n.level!=="L1");
+const baseEdges=GRAPH.edges.filter(e=>byId[e.source]&&byId[e.target]&&byId[e.source].level!=="L1"&&byId[e.target].level!=="L1");
+const modColor={}; mods.forEach((m,i)=>modColor[m.name]=PALETTE[i%PALETTE.length]);
+const expanded=new Set(); let selected=null, lastTap={id:null,t:0};
+const $=id=>document.getElementById(id);
+const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const dark=()=>document.documentElement.dataset.theme==="dark";
+let viewMode="graph", dsmSelected=null;
+const tags=[...new Set(types.flatMap(n=>Array.isArray(n.tags)?n.tags:[]))].sort();
+tags.forEach(t=>{const o=document.createElement("option");o.value=t;o.textContent="標籤："+t;$("tag").appendChild(o)});
+const fanIn={},fanOut={}; baseEdges.forEach(e=>{fanIn[e.target]=(fanIn[e.target]||0)+e.count;fanOut[e.source]=(fanOut[e.source]||0)+e.count});
+const obsByEdge={}; (GRAPH.architectureObservations||[]).forEach(o=>{(obsByEdge[o.edge]=obsByEdge[o.edge]||[]).push(o.rule)});
+const cycGroups=Object.keys(GRAPH.cycleAnalysis||{});
+let cycGroup=cycGroups.includes("codeDependenciesWithInterfaces")?"codeDependenciesWithInterfaces":cycGroups[0];
+let focusScc=null;
+
+function sccSets(){const g=(GRAPH.cycleAnalysis||{})[cycGroup];return g?g.sccs.map(s=>new Set(s.modules)):[]}
+function modOf(n){return n.module}
+function visibleEnd(id){const n=byId[id];return expanded.has(n.module)?n.id:"module:"+n.module}
+
+function buildElements(){
+  const els=[]; const showNav=$("nav").checked, showIntra=$("intra").checked, showIface=$("iface").checked, tag=$("tag").value, obs=$("obs").value;
+  mods.filter(m=>!m.filterOnly).forEach(m=>els.push({data:{id:m.id,label:m.name,kind:"module",module:m.name,loc:m.loc||0,files:m.fileCount||0,color:modColor[m.name]||"#6e7781",expanded:expanded.has(m.name)?1:0}}));
+  const degAll={}; baseEdges.forEach(e=>{degAll[e.target]=(degAll[e.target]||0)+1});
+  types.forEach(n=>{ if(!expanded.has(n.module))return;
+    els.push({data:{id:n.id,parent:"module:"+n.module,label:n.name,kind:"type",tkind:n.kind,module:n.module,loc:n.typeLoc||n.loc||0,deg:degAll[n.id]||0,color:modColor[n.module]||"#6e7781",
+      tagged:(tag&&Array.isArray(n.tags)&&n.tags.includes(tag))?1:0,iface:n.isInterface?1:0,path:n.path}}) });
+  const agg={};
+  baseEdges.forEach(e=>{
+    if(!showNav&&NAV.has(e.type))return; if(!showIface&&e.viaInterface)return; if(e.type==="資料庫映射"&&false)return;
+    const s=visibleEnd(e.source),t=visibleEnd(e.target); if(s===t)return;
+    const sm=byId[e.source].module,tm=byId[e.target].module;
+    if(sm===tm&&!showIntra)return;
+    const k=s+"\u0001"+t; const a=agg[k]=agg[k]||{s,t,count:0,types:{},ev:[],obs:new Set(),n:0};
+    a.count+=e.count; a.n++; a.types[e.type]=(a.types[e.type]||0)+e.count; if(a.ev.length<6)a.ev.push(e.evidence[0]);
+    (obsByEdge[e.id]||[]).forEach(r=>a.obs.add(r));
+  });
+  const sccs=sccSets(); const rem=new Set(); const g=(GRAPH.cycleAnalysis||{})[cycGroup];
+  if(g)g.sccs.forEach(s=>(s.removalSet||[]).forEach(r=>rem.add("module:"+r.source+"→module:"+r.target)));
+  Object.values(agg).forEach(a=>{
+    const dom=Object.entries(a.types).sort((x,y)=>y[1]-x[1])[0][0];
+    const sm=byId[a.s]?byId[a.s].module:a.s.slice(7), tm=byId[a.t]?byId[a.t].module:a.t.slice(7);
+    const inCyc=sccs.some(set=>set.has(sm)&&set.has(tm)&&sm!==tm);
+    els.push({data:{id:"e:"+a.s+">"+a.t,source:a.s,target:a.t,count:a.count,label:a.count>1?String(a.count):"",types:a.types,dom,ev:a.ev,color:ETYPE_COLOR[dom]||"#8c959f",
+      cyc:inCyc?1:0,rem:rem.has(a.s+"→"+a.t)?1:0,obs:obs&&a.obs.has(obs)?1:0,nav:NAV.has(dom)?1:0}});
+  });
+  return els;
+}
+function styleSheet(){
+  const d=dark(); const txt=d?"#e6edf3":"#1f2328", bg=d?"#0d1117":"#ffffff";
+  return [
+  {selector:"node[kind='module']",style:{shape:"round-rectangle","background-color":"data(color)",label:"data(label)",color:"#fff","font-size":14,"font-weight":600,"text-valign":"center","text-halign":"center",width:"label",height:40,padding:"16px","border-width":2,"border-color":d?"#30363d":"#fff"}},
+  {selector:"node[kind='module'][expanded=1]",style:{shape:"round-rectangle","background-opacity":.07,"background-color":"data(color)","border-color":"data(color)","border-style":"dashed","border-width":2,color:txt,"text-valign":"top","font-size":13,padding:"22px"}},
+  {selector:"node[kind='type']",style:{shape:"ellipse","background-color":"data(color)",label:"data(label)",color:txt,"font-size":11,"text-valign":"bottom","text-margin-y":4,"text-background-color":bg,"text-background-opacity":.8,"text-background-padding":2,"text-wrap":"none",width:"mapData(size,0,1,14,46)",height:"mapData(size,0,1,14,46)","border-width":1,"border-color":d?"#30363d":"#fff"}},
+  {selector:"node[iface=1]",style:{shape:"diamond","background-opacity":.65}},
+  {selector:"node[tkind='Controller']",style:{shape:"round-rectangle"}},
+  {selector:"node[tkind='View']",style:{shape:"rectangle"}},
+  {selector:"node[tagged=1]",style:{"border-width":4,"border-color":"#bf8700"}},
+  {selector:"edge",style:{"curve-style":"bezier","control-point-step-size":46,width:"mapData(w,0,1,1,9)","line-color":"data(color)","target-arrow-color":"data(color)","target-arrow-shape":"triangle","arrow-scale":1.1,opacity:.55,label:"data(label)","font-size":10,color:txt,"text-background-color":bg,"text-background-opacity":.85,"text-background-padding":1}},
+  {selector:"edge[nav=1]",style:{"line-style":"dashed"}},
+  {selector:"edge[cyc=1]",style:{"line-color":"#cf222e","target-arrow-color":"#cf222e",opacity:.9}},
+  {selector:"edge[rem=1]",style:{width:6,"line-style":"solid","z-index":9}},
+  {selector:"edge[obs=1]",style:{"line-color":"#fb8500","target-arrow-color":"#fb8500",opacity:1,width:4}},
+  {selector:".dim",style:{opacity:.1,"text-opacity":.1}},
+  {selector:".hidden",style:{display:"none"}},
+  {selector:"edge.hlOut",style:{"line-color":"#0969da","target-arrow-color":"#0969da",opacity:1}},
+  {selector:"edge.hlIn",style:{"line-color":"#8250df","target-arrow-color":"#8250df",opacity:1}},
+  {selector:"node.sel",style:{"border-width":4,"border-color":"#fb8500"}},
+  {selector:"node.found",style:{"border-width":4,"border-color":"#bf8700"}}];
+}
+let cy=null;
+function render(keepPos){
+  const els=buildElements();
+  const maxC=Math.max(1,...els.filter(e=>e.data.count).map(e=>e.data.count));
+  els.forEach(e=>{if(e.data.count)e.data.w=Math.log(1+e.data.count)/Math.log(1+maxC)});
+  const sizeBy=$("sizeBy").value; const tn=els.filter(e=>e.data.kind==="type");
+  const mx=Math.max(1,...tn.map(e=>sizeBy==="loc"?e.data.loc:e.data.deg));
+  tn.forEach(e=>{e.data.size=Math.sqrt((sizeBy==="loc"?e.data.loc:e.data.deg)/mx)});
+  if(!cy){cy=cytoscape({container:$("cy"),elements:els,style:styleSheet(),wheelSensitivity:.25,minZoom:.1,maxZoom:3});window.cy=cy;bind()}
+  else{cy.elements().remove();cy.add(els);cy.style(styleSheet())}
+  layout(); applyTag(); search();
+}
+function layout(){
+  const kind=$("layout").value;
+  if(kind==="layered"){
+    const names=mods.map(m=>m.name), used=new Set([].concat(layers.composition,layers.base,layers.data));
+    const rows=[layers.composition,names.filter(n=>!used.has(n)&&n!=="Unassigned"),layers.base,layers.data,names.filter(n=>n==="Unassigned")]
+      .map(r=>r.filter(n=>names.includes(n))).filter(r=>r.length);
+    const pos={}; const GX=140,GY=96,gap=70,maxW=1700; let y=0;
+    const foot=n=>{ if(!expanded.has(n))return{w:200,h:60,kids:[]};
+      const kids=types.filter(t=>t.module===n).sort((a,b)=>(a.kind>b.kind?1:a.kind<b.kind?-1:a.name>b.name?1:-1));
+      const cols=Math.max(1,Math.ceil(Math.sqrt(kids.length*1.5))); const rws=Math.ceil(kids.length/cols)||1;
+      return{w:Math.max(200,cols*GX+40),h:rws*GY+80,kids,cols}};
+    rows.forEach(r=>{
+      const items=r.map(n=>({n,f:foot(n)})); const lines=[[]]; let w=0;
+      items.forEach(it=>{if(w+it.f.w>maxW&&lines[lines.length-1].length){lines.push([]);w=0}lines[lines.length-1].push(it);w+=it.f.w+gap});
+      lines.forEach(line=>{const total=line.reduce((s,i)=>s+i.f.w+gap,-gap); let x=-total/2; const lh=Math.max(...line.map(i=>i.f.h));
+        line.forEach(it=>{const cx=x+it.f.w/2; pos["module:"+it.n]={x:cx,y:y+lh/2};
+          it.f.kids.forEach((k,i)=>{const c=i%it.f.cols,rr=Math.floor(i/it.f.cols);pos[k.id]={x:cx-(it.f.cols-1)*GX/2+c*GX,y:y+lh/2-(it.f.h-80)/2+rr*GY+20}});
+          x+=it.f.w+gap});
+        y+=lh+gap});
+    });
+    cy.nodes().forEach(n=>{if(n.isParent())return});
+    cy.layout({name:"preset",positions:n=>pos[n.id()]||undefined,fit:true,padding:40}).run();
+  }else if(kind==="concentric"){cy.layout({name:"concentric",concentric:n=>n.degree(),levelWidth:()=>2,minNodeSpacing:30,fit:true,padding:30}).run()}
+  else if(kind==="grid"){cy.layout({name:"grid",fit:true,padding:30,avoidOverlap:true}).run()}
+  else{cy.layout({name:"cose",animate:false,nodeRepulsion:()=>9000,idealEdgeLength:()=>90,nodeOverlap:20,gravity:.4,fit:true,padding:30,randomize:true}).run()}
+}
+function clearHl(){if(cy)cy.elements().removeClass("dim hidden hlOut hlIn sel");selected=null}
+function bfsReach(seed,maxHops,dir){
+  const nodes=new Set([seed.id()]), edges=new Set();
+  const limit=maxHops===0?Infinity:maxHops;
+  const q=[[seed,0]];
+  while(q.length){
+    const [cur,d]=q.shift();
+    if(d>=limit)continue;
+    const stepEdges=dir==="out"?cur.outgoers("edge"):dir==="in"?cur.incomers("edge"):cur.connectedEdges();
+    stepEdges.forEach(e=>{
+      edges.add(e.id());
+      const nxt=e.source().id()===cur.id()?e.target():e.source();
+      if(!nodes.has(nxt.id())){nodes.add(nxt.id());q.push([nxt,d+1])}
+    });
+  }
+  return {nodes,edges};
+}
+function focus(n){
+  if(!cy||!n||n.empty())return;
+  clearHl();
+  selected=n;
+  const hops=parseInt($("hops").value,10);
+  const hopVal=Number.isNaN(hops)?1:hops;
+  const dir=$("hopDir").value||"both";
+  const isolate=$("isolate").checked;
+  const outRes=(dir==="out"||dir==="both")?bfsReach(n,hopVal,"out"):{nodes:new Set([n.id()]),edges:new Set()};
+  const inRes=(dir==="in"||dir==="both")?bfsReach(n,hopVal,"in"):{nodes:new Set([n.id()]),edges:new Set()};
+  const keepNodeIds=new Set([...outRes.nodes,...inRes.nodes]);
+  const keepEdgeIds=new Set([...outRes.edges,...inRes.edges]);
+  const inRangeNodes=cy.nodes().filter(x=>keepNodeIds.has(x.id()));
+  const inRangeEdges=cy.edges().filter(e=>keepEdgeIds.has(e.id()));
+  const inRange=inRangeNodes.union(inRangeEdges).union(n).union(n.children());
+  const visibleKeep=inRange.union(inRange.parents());
+  const rest=cy.elements().difference(visibleKeep);
+  rest.addClass("dim");
+  if(isolate)rest.addClass("hidden");
+  visibleKeep.removeClass("dim hidden");
+  n.addClass("sel");
+  inRangeEdges.filter(e=>outRes.edges.has(e.id())).addClass("hlOut");
+  inRangeEdges.filter(e=>inRes.edges.has(e.id())).addClass("hlIn");
+}
+function focusHops(nodeId,hops,dir,isolate){
+  if(!cy||!nodeId)return false;
+  const n=cy.getElementById(nodeId);
+  if(!n||n.empty()||!n.isNode())return false;
+  if(hops!==undefined&&hops!==null)$("hops").value=String(hops);
+  if(dir)$("hopDir").value=String(dir);
+  if(typeof isolate==="boolean")$("isolate").checked=isolate;
+  focus(n);
+  return true;
+}
+function applyTag(){/* tagged 以邊框標示，不隱藏 */}
+function search(){cy.nodes().removeClass("found");const q=$("q").value.trim().toLowerCase();if(!q)return;
+  const hit=cy.nodes().filter(n=>{const d=n.data();const full=byId[d.id];return (d.label||"").toLowerCase().includes(q)||(full&&((full.path||"").toLowerCase().includes(q)||(full.module||"").toLowerCase().includes(q)))});
+  hit.addClass("found"); if(hit.length)cy.animate({fit:{eles:hit,padding:80},duration:200});
+  // 搜尋到收合模組內的類別時，提示展開
+  const hidden=types.filter(t=>!expanded.has(t.module)&&((t.name||"").toLowerCase().includes(q)||(t.path||"").toLowerCase().includes(q)));
+  $("hint").textContent=hidden.length?("收合的模組內有 "+hidden.length+" 個符合項目："+[...new Set(hidden.map(t=>t.module))].join("、")+"（雙擊模組展開）"):"";}
+function tip(html,ev){const t=$("tip");t.textContent=html;t.style.display="block";t.style.left=Math.min(ev.originalEvent.clientX+14,innerWidth-430)+"px";t.style.top=(ev.originalEvent.clientY+14)+"px"}
+function bind(){
+  cy.on("tap","node",ev=>{const n=ev.target,now=Date.now();
+    if(n.data("kind")==="module"&&lastTap.id===n.id()&&now-lastTap.t<400){toggle(n.data("module"));lastTap={id:null,t:0};return}
+    lastTap={id:n.id(),t:now};focus(n)});
+  cy.on("tap",ev=>{if(ev.target===cy)clearHl()});
+  cy.on("mouseover","node",ev=>{const d=ev.target.data(),f=byId[d.id];
+    tip(d.kind==="module"?`${d.label}\n檔案 ${d.files}、行數 ${d.loc}\n（雙擊展開）`:`${d.label}（${d.tkind}${d.iface?"，介面":""}）\n模組：${d.module}\n${d.path||""}\n型別行數 ${d.loc}｜被依賴 ${d.deg}`,ev)});
+  cy.on("mouseover","edge",ev=>{const d=ev.target.data();tip(Object.entries(d.types).map(([k,v])=>`${k} ×${v}`).join("、")+"\n證據："+d.ev.join("\n      ")+(d.cyc?"\n（屬於循環）":"")+(d.rem?"\n（最小移除集建議）":""),ev)});
+  cy.on("mouseout","node,edge",()=>$("tip").style.display="none");
+}
+function toggle(m){expanded.has(m)?expanded.delete(m):expanded.add(m);clearHl();render()}
+function layeredOrder(){
+  const names=mods.map(m=>m.name);
+  const comp=new Set(layers.composition||[]), base=new Set(layers.base||[]), data=new Set(layers.data||[]);
+  const used=new Set([...comp,...base,...data]);
+  const groups=[
+    (layers.composition||[]).filter(n=>names.includes(n)).sort(),
+    names.filter(n=>!used.has(n)&&n!=="Unassigned").sort(),
+    (layers.base||[]).filter(n=>names.includes(n)).sort(),
+    (layers.data||[]).filter(n=>names.includes(n)).sort(),
+    names.filter(n=>n==="Unassigned")
+  ];
+  const out=[], seen=new Set();
+  groups.forEach(g=>g.forEach(n=>{if(!seen.has(n)){seen.add(n);out.push(n)}}));
+  return out;
+}
+function clearDsmDetail(){
+  dsmSelected=null;
+  const box=$("dsmDetail");
+  if(box){box.innerHTML="";box.classList.remove("active")}
+}
+function renderDsmDetail(sm,tm,cell){
+  const box=$("dsmDetail");
+  if(!box)return;
+  if(!cell||!cell.edges.length){clearDsmDetail();return}
+  let html=`<h3>${esc(sm)} → ${esc(tm)}（${cell.count} 處引用）</h3>`;
+  if(cell.cyc)html+=`<div class="bad">屬於循環（${esc(cycGroup)}）</div>`;
+  if(cell.rem)html+=`<div class="bad">最小移除集建議</div>`;
+  if(cell.obsRules.length)html+=`<div class="muted">命中觀察：${esc(cell.obsRules.join("、"))}</div>`;
+  cell.edges.slice(0,40).forEach(e=>{
+    const sn=(byId[e.source]||{}).name||e.source, tn=(byId[e.target]||{}).name||e.target;
+    const ev=(e.evidence||[]).slice(0,3).map(x=>esc(x)).join("<br>");
+    html+=`<div class="dsm-ev"><b>${esc(sn)}</b> → <b>${esc(tn)}</b>（${esc(e.type)} ×${e.count}）${ev?"<div class='muted'>"+ev+"</div>":""}</div>`;
+  });
+  if(cell.edges.length>40)html+=`<div class="muted">…另有 ${cell.edges.length-40} 條邊未顯示</div>`;
+  box.innerHTML=html;
+  box.classList.add("active");
+}
+function renderDsm(){
+  const host=$("dsm");
+  if(!host)return;
+  const order=layeredOrder();
+  const showNav=$("nav").checked, showIface=$("iface").checked, obs=$("obs").value;
+  const sccs=sccSets();
+  const rem=new Set();
+  const cgObj=(GRAPH.cycleAnalysis||{})[cycGroup];
+  if(cgObj)(cgObj.sccs||[]).forEach(s=>(s.removalSet||[]).forEach(r=>rem.add(r.source+"\u0001"+r.target)));
+  const matrix={};
+  order.forEach(r=>{matrix[r]={};order.forEach(c=>{matrix[r][c]={count:0,edges:[],obsRules:new Set(),cyc:false,rem:false}})});
+  baseEdges.forEach(e=>{
+    if(!showNav&&NAV.has(e.type))return;
+    if(!showIface&&e.viaInterface)return;
+    const sm=byId[e.source].module, tm=byId[e.target].module;
+    if(sm===tm||!matrix[sm]||!matrix[sm][tm])return;
+    const cell=matrix[sm][tm];
+    cell.count+=e.count;
+    cell.edges.push(e);
+    (obsByEdge[e.id]||[]).forEach(r=>cell.obsRules.add(r));
+  });
+  order.forEach(sm=>{
+    order.forEach(tm=>{
+      if(sm===tm)return;
+      const cell=matrix[sm][tm];
+      cell.obsList=[...cell.obsRules].sort();
+      cell.cyc=cell.count>0&&sccs.some(set=>set.has(sm)&&set.has(tm));
+      cell.rem=cell.count>0&&rem.has(sm+"\u0001"+tm);
+    });
+  });
+  let h=`<div class="dsm-wrap"><table class="dsm"><thead><tr><th class="dsm-corner">來源＼目標</th>`;
+  order.forEach((tm,ci)=>{h+=`<th class="dsm-col" data-col="${ci}">${esc(tm)}</th>`});
+  h+=`</tr></thead><tbody>`;
+  order.forEach((sm,ri)=>{
+    h+=`<tr data-row="${ri}"><th data-row="${ri}">${esc(sm)}</th>`;
+    order.forEach((tm,ci)=>{
+      if(sm===tm){h+=`<td class="dsm-diag" data-col="${ci}">—</td>`;return}
+      const cell=matrix[sm][tm];
+      const cls=["dsm-cell"];
+      if(!cell.count)cls.push("dsm-zero");
+      if(cell.cyc)cls.push("dsm-cyc");
+      if(cell.rem)cls.push("dsm-rem");
+      if(obs&&cell.obsRules.has(obs))cls.push("dsm-obs");
+      const title=`${sm} → ${tm}: ${cell.count} 處引用`;
+      h+=`<td class="${cls.join(" ")}" data-sm="${esc(sm)}" data-tm="${esc(tm)}" data-row="${ri}" data-col="${ci}" title="${esc(title)}">${cell.count||""}</td>`;
+    });
+    h+=`</tr>`;
+  });
+  h+=`</tbody></table></div><div class="dsm-legend"><span><i class="dsm-swatch cyc"></i>屬於循環（底色）</span><span><i class="dsm-swatch rem"></i>最小移除集（粗紅框）</span><span><i class="dsm-swatch obs"></i>命中觀察（橘框）</span><span>列＝來源、欄＝目標；點擊非空格查看證據</span></div>`;
+  host.innerHTML=h;
+  const applyHl=(ri,ci)=>{
+    host.querySelectorAll(".dsm-hl").forEach(el=>el.classList.remove("dsm-hl"));
+    if(ri==null||ci==null)return;
+    const rowEl=host.querySelector(`tr[data-row="${ri}"]`);
+    if(rowEl)rowEl.classList.add("dsm-hl");
+    host.querySelectorAll(`[data-col="${ci}"]`).forEach(el=>el.classList.add("dsm-hl"));
+  };
+  host.querySelectorAll("td.dsm-cell").forEach(td=>{
+    td.addEventListener("click",()=>{
+      const sm=td.dataset.sm, tm=td.dataset.tm, ri=+td.dataset.row, ci=+td.dataset.col;
+      const raw=matrix[sm]&&matrix[sm][tm];
+      if(!raw||!raw.count){clearDsmDetail();applyHl(null,null);return}
+      dsmSelected={sm,tm};
+      applyHl(ri,ci);
+      renderDsmDetail(sm,tm,{count:raw.count,edges:raw.edges,obsRules:raw.obsList,cyc:raw.cyc,rem:raw.rem});
+    });
+  });
+  if(dsmSelected&&matrix[dsmSelected.sm]&&matrix[dsmSelected.sm][dsmSelected.tm]&&matrix[dsmSelected.sm][dsmSelected.tm].count){
+    const ri=order.indexOf(dsmSelected.sm), ci=order.indexOf(dsmSelected.tm);
+    const raw=matrix[dsmSelected.sm][dsmSelected.tm];
+    applyHl(ri,ci);
+    renderDsmDetail(dsmSelected.sm,dsmSelected.tm,{count:raw.count,edges:raw.edges,obsRules:raw.obsList,cyc:raw.cyc,rem:raw.rem});
+  }else if(dsmSelected){
+    clearDsmDetail();
+  }
+}
+function setView(mode){
+  viewMode=mode==="dsm"?"dsm":"graph";
+  const isDsm=viewMode==="dsm";
+  $("cy").style.display=isDsm?"none":"";
+  $("dsm").classList.toggle("active",isDsm);
+  $("viewGraph").classList.toggle("active",!isDsm);
+  $("viewDsm").classList.toggle("active",isDsm);
+  if(isDsm){renderDsm()}
+  else{clearDsmDetail();if(cy)cy.resize()}
+}
+function focusNodeOrModule(nodeId,modName){
+  if(viewMode!=="graph")setView("graph");
+  if(nodeId&&byId[nodeId]&&byId[nodeId].level!=="L1"){
+    const m=byId[nodeId].module;
+    if(m&&!expanded.has(m)){expanded.add(m);render()}
+    const el=cy.getElementById(nodeId);
+    if(el&&!el.empty()){focus(el);cy.animate({fit:{eles:el.union(el.connectedEdges().nodes()),padding:80},duration:200});return}
+  }
+  if(nodeId){
+    const el=cy.getElementById(nodeId);
+    if(el&&!el.empty()&&el.isNode()){focus(el);cy.animate({fit:{eles:el,padding:80},duration:200});return}
+  }
+  if(modName){
+    const mid="module:"+modName;
+    const mel=cy.getElementById(mid);
+    if(mel&&!mel.empty()&&mel.isNode()){focus(mel);cy.animate({fit:{eles:mel,padding:80},duration:200})}
+  }
+}
+function sidebar(){
+  const s=$("side");const sum=GRAPH.summary||{};const obs=GRAPH.architectureObservations||[];
+  const cnt=r=>obs.filter(o=>o.rule===r).length;
+  const cg=GRAPH.cycleAnalysis||{};
+  let h=`<div id="dsmDetail"></div><h2>概況</h2><div class="row"><span>節點／邊</span><span>${sum.typeNodeCount||types.length}／${sum.edgeCount||baseEdges.length}</span></div>
+  <div class="row"><span>唯一檔案／行數</span><span>${sum.uniqueFileCount||"-"}／${sum.uniqueFileLoc||"-"}</span></div>
+  <div class="row"><span>未解析／孤立</span><span>${sum.unresolvedCount||0}／${sum.isolatedCount||0}</span></div>
+  <div id="hint" class="muted"></div>`;
+  h+=`<h2>邊類型圖例</h2><div class="legend">${Object.entries(ETYPE_COLOR).map(([k,c])=>`<span><i style="border-color:${c};${NAV.has(k)?"border-top-style:dashed":""}"></i>${esc(k)}</span>`).join("")}</div>
+  <div class="muted">模組色＝所屬模組；菱形＝介面；虛線＝導覽連結；橘色＝所選的架構觀察；紅色＝屬於循環。</div>`;
+  h+=`<h2>循環依賴</h2><select id="cg">${cycGroups.map(k=>`<option value="${esc(k)}" ${k===cycGroup?"selected":""}>${esc(k)}</option>`).join("")}</select><div id="cycs"></div>
+  <div class="muted">已排除模組：${esc(((cg[cycGroup]||{}).excludedModules||[]).join("、")||"無")}</div>`;
+  h+=`<h2>架構觀察（資訊性）</h2><div class="row"><span>A 跨模組具象依賴</span><span>${cnt("A")}</span></div><div class="row"><span>B 非 owner 用 DbContext</span><span>${cnt("B")}</span></div><div class="row"><span>C Shared 依賴業務/Data</span><span>${cnt("C")}</span></div>
+  <div class="muted">${esc(GRAPH.ruleScope||"")}</div>`;
+  const mm=Array.isArray(GRAPH.moduleMetrics)?GRAPH.moduleMetrics:[];
+  if(mm.length){
+    h+=`<details><summary>模組健康度（I / A / D）（${mm.length}）</summary><table class="m-table"><thead><tr><th>模組</th><th>Ca/Ce</th><th>I</th><th>A</th><th>D</th></tr></thead><tbody>`;
+    mm.forEach(m=>{
+      const badge=m.zone==="pain"?`<span class="badge badge-pain">痛苦區</span>`:"";
+      const fmt=v=>typeof v==="number"?v.toFixed(2):"-";
+      h+=`<tr><td class="side-click" data-action="focus-mod" data-mod="${esc(m.module)}">${esc(m.module)}${badge}</td><td>${m.ca??0}/${m.ce??0}</td><td>${fmt(m.instability)}</td><td>${fmt(m.abstractness)}</td><td>${fmt(m.distance)}</td></tr>`;
+    });
+    h+=`</tbody></table><div class="muted">註：DTO／Model 較多的模組 A 偏低屬正常現象，需搭配層級與職責解讀。</div></details>`;
+  }
+  const cpl=GRAPH.coupling||{};
+  const br=Array.isArray(cpl.blastRadiusTop10)?cpl.blastRadiusTop10:[];
+  const pr=Array.isArray(cpl.pageRankTop10)?cpl.pageRankTop10:[];
+  if(br.length||pr.length){
+    h+=`<details><summary>影響半徑與核心度 Top 10</summary>`;
+    if(br.length){
+      h+=`<div class="muted" style="margin-top:4px"><b>Blast Radius（DI-aware 傳遞入度）</b></div>`;
+      br.forEach(x=>{
+        h+=`<div class="row"><span class="side-click" data-action="focus-node" data-id="${esc(x.id)}" data-mod="${esc(x.module||"")}">${esc(x.name)}</span><span>${x.transitiveFanIn}（直 ${x.directFanIn}）</span></div>`;
+      });
+    }
+    if(pr.length){
+      h+=`<div class="muted" style="margin-top:6px"><b>PageRank 核心度</b></div>`;
+      pr.forEach(x=>{
+        const sc=typeof x.score==="number"?x.score.toFixed(4):String(x.score??"");
+        h+=`<div class="row"><span class="side-click" data-action="focus-node" data-id="${esc(x.id)}" data-mod="${esc(x.module||"")}">${esc(x.name)}</span><span>${esc(sc)}</span></div>`;
+      });
+    }
+    h+=`</details>`;
+  }
+  const extPkgs=GRAPH.externalDependencies&&Array.isArray(GRAPH.externalDependencies.packages)?GRAPH.externalDependencies.packages:[];
+  if(extPkgs.length){
+    h+=`<details><summary>外部套件相依（${extPkgs.length}）</summary>`;
+    extPkgs.forEach(p=>{
+      const gBadge=p.global?`<span class="badge badge-global">global</span>`:"";
+      const chips=(p.modules||[]).map(m=>`<span class="chip" data-action="focus-mod" data-mod="${esc(m)}">${esc(m)}</span>`).join("");
+      h+=`<div class="pkg-item"><div><b>${esc(p.name)}</b> <span class="muted">${esc(p.version||"")}</span>${gBadge}</div>${chips?`<div>${chips}</div>`:`<div class="muted">（無直接 using 命中）</div>`}</div>`;
+    });
+    h+=`</details>`;
+  }
+  const crf=Array.isArray(GRAPH.customRuleFindings)?GRAPH.customRuleFindings:[];
+  if(crf.length||Array.isArray(GRAPH.customRuleFindings)){
+    h+=`<details><summary>自訂規則發現（${crf.length}）</summary>`;
+    if(!crf.length){h+=`<div class="muted">無違規或觀察</div>`}
+    else{
+      crf.forEach(f=>{
+        const isErr=f.severity==="error";
+        const cls=isErr?"err":"obs";
+        const tcls=isErr?"bad":"obs-warn";
+        const ev=(f.evidence&&f.evidence[0])?esc(f.evidence[0]):"";
+        const modAttr=esc(f.sourceModule||"");
+        const idAttr=byId[f.source]?esc(f.source):"";
+        h+=`<div class="finding-item ${cls}"><div class="side-click" data-action="focus-finding" data-id="${idAttr}" data-mod="${modAttr}"><b class="${tcls}">[${esc(f.ruleId)}]</b> ${esc(f.detail||f.description||"")}</div>${ev?`<div class="muted">${ev}</div>`:""}</div>`;
+      });
+    }
+    h+=`</details>`;
+  }
+  const top=(a)=>a.map(x=>`<div class="row"><span>${esc(x.name)}</span><span>${esc(x.count??x.fanIn??x.fanOut??x.value??"")}</span></div>`).join("");
+  h+=`<h2>扇入 Top 10</h2>${top(cpl.fanInTop10||[])}<h2>扇出 Top 10</h2>${top(cpl.fanOutTop10||[])}`;
+  const un=GRAPH.unresolvedDependencies||[];
+  h+=`<h2>未解析（${un.length}）</h2>`+(un.length?`<details><summary>展開</summary>${un.slice(0,50).map(u=>`<div class="muted">${esc(u.kind)}：${esc(u.evidence||u.from||"")}</div>`).join("")}</details>`:"<div class='muted'>無</div>");
+  const lm=GRAPH.limitationMonitor;
+  if(lm){const c=k=>(lm[k]&&lm[k].count)||0;const ex=(lm.extensionMethods||[]).reduce((a,x)=>a+x.crossModuleCandidateUses,0);
+    h+=`<h2>盲點監控</h2><div class="row"><span>反射</span><span>${c("reflection")}</span></div><div class="row"><span>動態路由</span><span>${c("dynamicRoutes")}</span></div><div class="row"><span>dynamic</span><span>${c("dynamic")}</span></div><div class="row"><span>JS 直接呼叫後端</span><span>${c("jsHttpCalls")}</span></div><div class="row"><span>擴充方法（跨模組候選）</span><span>${ex}</span></div><div class="muted">這些是靜態分析抓不到的依賴來源；數字變大就要人工看一眼。</div>`}
+  const tb=GRAPH.tableToModule||[];
+  if(tb.length)h+=`<h2>資料表 ↔ 模組</h2>`+tb.map(t=>`<div class="row"><span>${esc(t.entity)}（${esc(t.dbContext)}）</span><span>讀 ${t.reads.length}／寫 ${t.writes.length}</span></div>`).join("");
+  s.innerHTML=h; fillCycles();
+  $("cg").onchange=e=>{cycGroup=e.target.value;fillCycles();render();if(viewMode==="dsm")renderDsm()};
+  s.onclick=e=>{
+    const el=e.target.closest("[data-action]");
+    if(!el||!s.contains(el))return;
+    const act=el.dataset.action;
+    if(act==="focus-mod")focusNodeOrModule("",el.dataset.mod);
+    else if(act==="focus-node"||act==="focus-finding")focusNodeOrModule(el.dataset.id,el.dataset.mod);
+  };
+}
+function fillCycles(){
+  const g=(GRAPH.cycleAnalysis||{})[cycGroup];const box=$("cycs");
+  if(!g||!g.sccs.length){box.innerHTML="<div class='muted'>沒有循環（DAG）</div>";return}
+  box.innerHTML=g.sccs.map((s,i)=>`<div class="cyc" data-i="${i}"><b class="bad">${s.size} 個模組互相循環</b><br>${esc(s.modules.join("、"))}<br><span class="muted">最小移除集 ${s.removalEdgeCount??"-"} 組邊 / ${s.removalWeight??"-"} 處引用，移除後無環：${s.acyclicAfterRemoval??"-"}</span>
+  <details><summary>移除哪些邊</summary>${(s.removalSet||[]).map(r=>`<div>${esc(r.source)} → ${esc(r.target)}（${r.weight}）</div>`).join("")}</details></div>`).join("");
+  box.querySelectorAll(".cyc").forEach(el=>el.onclick=()=>{const s=g.sccs[+el.dataset.i];const set=new Set(s.modules.map(m=>"module:"+m));
+    const n=cy.nodes().filter(x=>set.has(x.id())||(x.data("module")&&s.modules.includes(x.data("module"))));clearHl();cy.elements().addClass("dim");n.removeClass("dim");n.connectedEdges().filter(e=>set.has(e.data("source"))&&set.has(e.data("target"))).removeClass("dim");cy.animate({fit:{eles:n,padding:60},duration:250})});
+}
+function exportSvg(){
+  const ns=cy.nodes(),es=cy.edges();const bb=cy.elements().boundingBox();const pad=30,W=bb.w+pad*2,H=bb.h+pad*2;
+  const X=x=>(x-bb.x1+pad).toFixed(1),Y=y=>(y-bb.y1+pad).toFixed(1);
+  let o=`<svg xmlns="http://www.w3.org/2000/svg" width="${W.toFixed(0)}" height="${H.toFixed(0)}" font-family="sans-serif"><rect width="100%" height="100%" fill="${dark()?"#0d1117":"#fff"}"/>`;
+  es.forEach(e=>{const a=e.source().position(),b=e.target().position();o+=`<line x1="${X(a.x)}" y1="${Y(a.y)}" x2="${X(b.x)}" y2="${Y(b.y)}" stroke="${e.data("cyc")?"#cf222e":e.data("color")}" stroke-width="${(1+3*(e.data("w")||0)).toFixed(1)}" opacity=".6"/>`});
+  ns.forEach(n=>{const p=n.position(),w=n.width(),h=n.height();o+=`<rect x="${X(p.x-w/2)}" y="${Y(p.y-h/2)}" width="${w.toFixed(0)}" height="${h.toFixed(0)}" rx="8" fill="${n.data("color")}" opacity="${n.data("expanded")?.15:.95}"/><text x="${X(p.x)}" y="${Y(p.y+(n.data("kind")==="type"?h/2+12:4))}" text-anchor="middle" font-size="12" fill="${n.data("kind")==="module"&&!n.data("expanded")?"#fff":(dark()?"#e6edf3":"#1f2328")}">${esc(n.data("label"))}</text>`});
+  o+="</svg>";const a=document.createElement("a");a.href=URL.createObjectURL(new Blob([o],{type:"image/svg+xml"}));a.download="module-map.svg";a.click();
+}
+["hops","hopDir","isolate"].forEach(id=>$(id).addEventListener("change",()=>{if(selected&&cy&&!selected.empty())focus(selected)}));
+["layout","sizeBy","tag","obs","nav","intra","iface"].forEach(id=>$(id).addEventListener("change",()=>{if(viewMode==="dsm"&&(id==="obs"||id==="nav"||id==="iface")){renderDsm();return}render()}));
+$("viewGraph").onclick=()=>setView("graph");
+$("viewDsm").onclick=()=>setView("dsm");
+$("q").addEventListener("input",()=>search());
+$("expAll").onclick=()=>{mods.forEach(m=>expanded.add(m.name));render()};
+$("colAll").onclick=()=>{expanded.clear();render()};
+$("theme").onclick=()=>{document.documentElement.dataset.theme=dark()?"light":"dark";$("theme").textContent=dark()?"淺色模式":"深色模式";cy.style(styleSheet());if(viewMode==="dsm")renderDsm()};
+$("png").onclick=()=>{const a=document.createElement("a");a.href=cy.png({full:true,scale:2,bg:dark()?"#0d1117":"#ffffff"});a.download="module-map.png";a.click()};
+$("svg").onclick=exportSvg;
+if(matchMedia("(prefers-color-scheme: dark)").matches){document.documentElement.dataset.theme="dark";$("theme").textContent="淺色模式"}
+sidebar();render();
+window.__toggle=toggle;window.__render=render;window.__setView=setView;window.__focusHops=focusHops;window.__clearHl=clearHl;window.__mapReady=true;
+})();
+</script>
+</body>
+</html>

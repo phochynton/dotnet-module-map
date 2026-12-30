@@ -1,0 +1,19 @@
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+.pytest_cache/
+
+# Generated artifacts / screenshots
+shots/
+.cache/
+docs/module-map/
+
+# Local project-mirrored fixtures (kept locally for check_fixtures.py, excluded from public repo)
+assets/fixtures/
+
+# OS / Editor
+.DS_Store
+Thumbs.db
+desktop.ini
+*.swp
